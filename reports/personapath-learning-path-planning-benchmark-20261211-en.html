@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inside PersonaPath — Learning-Path AI Stalls on the Learner, Not the Map</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary-navy: #001e5c; --secondary-navy: #003d8f; --accent-navy: #0052b8;
+            --primary-color: #1a1a1a; --secondary-color: #4a4a4a; --tertiary-color: #808080;
+            --bg-white: #ffffff; --bg-subtle: #fafafa; --border-color: #e5e5e5;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.7; color: #1a1a1a; background: #fafafa; padding: 0; font-size: 16px; font-weight: 400;
+        }
+        .container { max-width: 1000px; margin: 2rem auto; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .header {
+            background: linear-gradient(135deg, var(--primary-navy) 0%, var(--secondary-navy) 100%);
+            color: white; padding: 2rem 2.5rem 1.5rem; text-align: center; position: relative;
+            border-bottom: 3px solid var(--primary-navy);
+        }
+        .header-actions { position: absolute; top: 1rem; right: 1.5rem; display: flex; gap: 0.75rem; z-index: 10; }
+        .back-btn {
+            padding: 0.3rem 0.6rem; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1);
+            color: white; border-radius: 3px; cursor: pointer; font-size: 0.75rem; font-weight: 500;
+            transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); }
+        .language-switcher { display: flex; gap: 0.3rem; }
+        .lang-btn {
+            padding: 0.3rem 0.6rem; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1);
+            color: white; border-radius: 3px; cursor: pointer; font-size: 0.75rem; font-weight: 500; transition: all 0.2s ease;
+        }
+        .lang-btn:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); }
+        .lang-btn.active { background: white; color: var(--primary-navy); border-color: white; }
+        .header h1 { font-size: 1.2rem; margin-bottom: 0.15rem; line-height: 1.3; }
+        .header .subtitle { font-size: 0.9rem; margin-top: 0.25rem; opacity: 0.9; }
+        .header .meta { margin-top: 0.5rem; font-size: 0.75rem; opacity: 0.8; }
+        .content { padding: 1.5rem; }
+        .section { margin-bottom: 1.5rem; page-break-inside: avoid; }
+        .section-title { font-size: 1.35rem; color: #1a1a1a; margin-bottom: 0.4rem; padding-bottom: 0.25rem; border-bottom: 2px solid #1a1a1a; }
+        .subsection-title { font-size: 1.05rem; color: #1a1a1a; margin-top: 1rem; margin-bottom: 0.5rem; font-weight: 600; }
+        .executive-summary { background: #fafafa; border-left: 3px solid #e5e5e5; padding: 1rem; margin-bottom: 1rem; border-radius: 4px; }
+        .key-findings { list-style: none; }
+        .key-findings li { padding: 0.4rem 0; padding-left: 1.5rem; position: relative; font-size: 0.92rem; }
+        .key-findings li:before { content: "→"; position: absolute; left: 0; color: #1a1a1a; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.78rem; }
+        th, td { padding: 0.5rem; text-align: left; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+        th { background: #fafafa; font-weight: 600; }
+        tr:hover { background: #fafafa; }
+        .chart-container { position: relative; height: 300px; margin: 1rem 0; padding: 0.75rem; border-radius: 4px; border: 1px solid #e5e5e5; }
+        .sources { background: #fafafa; padding: 1rem; border-radius: 4px; margin-top: 1rem; font-size: 0.75rem; }
+        .sources ul { list-style: none; }
+        .sources li { padding: 0.25rem 0; }
+        .sources a { color: #1a1a1a; text-decoration: none; }
+        .trend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1rem; }
+        .trend-card { background: white; border: 1px solid #e5e5e5; border-radius: 4px; padding: 1.5rem; }
+        .trend-card h4 { font-size: 0.95rem; margin-bottom: 0.5rem; color: #1a1a1a; }
+        .trend-card p { font-size: 0.87rem; line-height: 1.6; }
+        .related-links { background: #f0f7ff; border-left: 3px solid #0052b8; padding: 0.75rem 1rem; margin: 1rem 0; border-radius: 4px; font-size: 0.87rem; }
+        .related-links strong { color: #001e5c; font-size: 0.82rem; display: block; margin-bottom: 0.4rem; }
+        .related-links a { color: #0052b8; text-decoration: none; font-weight: 500; }
+        .related-links a:hover { text-decoration: underline; }
+        .callout { background: #fffbea; border-left: 3px solid #c9a87c; padding: 0.85rem 1rem; margin: 1rem 0; border-radius: 4px; font-size: 0.89rem; line-height: 1.65; }
+        .credibility-score { background: #f7f7f7; border: 1px solid #e5e5e5; border-radius: 4px; padding: 0.6rem 0.85rem; margin: 0.85rem 0; font-size: 0.79rem; }
+        .credibility-score-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
+        .credibility-score-label { font-weight: 600; }
+        .credibility-score-value { font-weight: 700; }
+        .credibility-score-details { color: #4a4a4a; line-height: 1.55; }
+        .overall-credibility { background: #f7f7f7; border: 1px solid #e5e5e5; border-radius: 4px; padding: 1rem 1.2rem; margin-top: 1rem; }
+        .overall-credibility h3 { font-size: 0.95rem; margin-bottom: 0.5rem; }
+        .overall-credibility-score { font-size: 1.55rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .overall-credibility-details p { font-size: 0.85rem; line-height: 1.6; margin-bottom: 0.3rem; }
+        @media (max-width: 768px) {
+            .trend-grid { grid-template-columns: 1fr; }
+            .header-actions { position: static; display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+            .header { padding-top: 1rem; text-align: center; }
+            .language-switcher { justify-content: center; }
+            .back-btn { order: -1; }
+        }
+        @media print { body { padding: 0; font-size: 12px; } .container { box-shadow: none; } .header-actions { display: none; } }
+
+        /* Interaction Components Styles */
+        .interaction-section { max-width: 1000px; margin: 1.5rem auto; padding: 0 1.5rem; }
+        .interaction-card { background: #fafafa; border: 1px solid #e5e5e5; padding: 1.5rem; margin-bottom: 1rem; }
+        .interaction-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid #ddd; }
+        .interaction-title { font-size: 1.05rem; font-weight: 600; color: #333; }
+        .like-section { display: flex; align-items: center; gap: 0.75rem; }
+        .like-btn { background: #fff; color: #666; border: 1px solid #ddd; padding: 0.4rem 0.8rem; cursor: pointer; font-size: 0.87rem; display: flex; align-items: center; gap: 0.3rem; }
+        .like-btn:hover { background: #f5f5f5; border-color: #ccc; }
+        .like-btn.liked { color: #e74c3c; border-color: #e74c3c; }
+        .like-count { font-size: 0.87rem; color: #666; }
+        .comment-form { margin-bottom: 1.5rem; }
+        .comment-input-group { margin-bottom: 0.75rem; }
+        .comment-input-group label { display: block; margin-bottom: 0.3rem; font-weight: 500; color: #555; font-size: 0.82rem; }
+        .comment-input-group input, .comment-input-group textarea { width: 100%; padding: 0.5rem; border: 1px solid #ddd; font-family: inherit; font-size: 0.87rem; }
+        .comment-input-group input:focus, .comment-input-group textarea:focus { outline: none; border-color: #999; }
+        .comment-input-group textarea { min-height: 80px; resize: vertical; }
+        .comment-submit-btn { background: #333; color: white; border: none; padding: 0.5rem 1.2rem; cursor: pointer; font-size: 0.87rem; }
+        .comment-submit-btn:hover { background: #555; }
+        .comment-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .comments-list { margin-top: 1.5rem; }
+        .comment-item { background: #fff; border-left: 2px solid #ddd; padding: 0.75rem; margin-bottom: 0.75rem; }
+        .comment-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.3rem; padding-bottom: 0; border: none; }
+        .comment-author { font-weight: 600; color: #333; font-size: 0.82rem; }
+        .comment-hash { font-size: 0.7rem; color: #999; font-family: monospace; }
+        .comment-time { font-size: 0.7rem; color: #999; margin-left: auto; }
+        .comment-content { color: #555; line-height: 1.5; font-size: 0.87rem; }
+        @media (max-width: 600px) { .interaction-header { flex-direction: column; align-items: flex-start; gap: 0.5rem; } }
+    </style>
+    <!-- 🔴 Shared theme (Ink & Paper) -->
+    <link rel="stylesheet" href="../assets/theme.css">
+
+<!-- meta:auto -->
+<meta name="description" content="2,000 synthetic learners, a three-way pass rule, a 29.5% ceiling — what the AACL 2026 benchmark shows, and what it cannot">
+<link rel="canonical" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-en.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AI Trend Analysis Reports">
+<meta property="og:title" content="Inside PersonaPath — Learning-Path AI Stalls on the Learner, Not the Map">
+<meta property="og:description" content="2,000 synthetic learners, a three-way pass rule, a 29.5% ceiling — what the AACL 2026 benchmark shows, and what it cannot">
+<meta property="og:url" content="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-en.html">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-12-11">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Inside PersonaPath — Learning-Path AI Stalls on the Learner, Not the Map">
+<meta name="twitter:description" content="2,000 synthetic learners, a three-way pass rule, a 29.5% ceiling — what the AACL 2026 benchmark shows, and what it cannot">
+<link rel="alternate" hreflang="ko" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ko.html">
+<link rel="alternate" hreflang="en" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-en.html">
+<link rel="alternate" hreflang="ja" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ja.html">
+<link rel="alternate" hreflang="x-default" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ko.html">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-actions">
+                <a href="../index.html" class="back-btn">← Home</a>
+                <button id="theme-btn" class="theme-btn" type="button" title="Toggle brightness" aria-label="Toggle brightness">◐</button>
+                <div class="language-switcher">
+                    <button onclick="window.location.href='personapath-learning-path-planning-benchmark-20261211-ko.html'" class="lang-btn">한국어</button>
+                    <button onclick="window.location.href='personapath-learning-path-planning-benchmark-20261211-en.html'" class="lang-btn active">English</button>
+                    <button onclick="window.location.href='personapath-learning-path-planning-benchmark-20261211-ja.html'" class="lang-btn">日本語</button>
+                </div>
+            </div>
+            <h1>Inside PersonaPath<br>— Learning-Path AI Stalls on the Learner, Not the Map</h1>
+            <div class="subtitle">2,000 synthetic learners, a three-way pass rule, a 29.5% ceiling — what the AACL 2026 benchmark shows, and what it cannot</div>
+            <div class="meta">Published: December 11, 2026 | Comprehensive report (10+ pages) | Data collected: December 11, 2026</div>
+        </div>
+
+        <div class="content">
+
+            <!-- SECTION 1 -->
+            <section id="trends" class="section">
+                <h2 class="section-title">Top 5 Trends</h2>
+
+                <div class="callout">
+                    <strong>The argument of this report</strong><br>
+                    Summing up PersonaPath as "LLMs still can't plan learning paths" misses half the result.
+                    The strongest model mostly <strong>respected the prerequisite structure (90.9% validity) but broke down when it had to fit the learner (44.3% adaptivity).</strong>
+                    And fitting the learner depended less on model size than on a <strong>closed loop that feeds the updated mastery state back at every step</strong>.
+                    That mastery state, however, comes from <strong>a synthetic learner driven by a formula</strong>, not from real students. The scores measure planning against a simulator, not learning in the world.
+                </div>
+
+                <h3 class="subsection-title">1. Reframing the task — from the next exercise to the next piece of knowledge</h3>
+                <p><strong>Status:</strong> PersonaPath is a paper by nine authors led by researchers at Beihang University. It was posted to arXiv on September 16, 2026 and appears in the AACL-IJCNLP 2026 main conference (long papers, pp. 3387–3423).
+                The authors argue that most learning-path recommendation has been about <strong>picking the next exercise from answer logs (exercise-centric)</strong>.
+                Two students with identical correctness records may need different routes if their goals differ. So the task is redefined as <strong>choosing which textbook, unit and concept to study next (knowledge-centric)</strong>.</p>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>The knowledge map (Chinese textbooks)</h4>
+                        <p>• <strong>Scale:</strong> 77 subjects, 347 textbooks, 1,751 units, 4,092 concepts<br>
+                        • <strong>Stages:</strong> primary 71 · middle 58 · high 78 · university 140 textbooks (45 subjects)<br>
+                        • <strong>Sources:</strong> People's Education Press textbooks for basic education; the national Smart Education platform for higher education<br>
+                        • <strong>Prerequisites:</strong> 411 directed edges between textbooks, zero cycles (DAG check)<br>
+                        • <strong>Construction:</strong> DeepSeek-V3 extracted tables of contents and concepts; two domain experts reviewed and corrected</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>The validation numbers, and the blanks</h4>
+                        <p>• <strong>Expert agreement:</strong> Cohen's κ = 0.93 — but <strong>the size of the validation subset is not reported</strong><br>
+                        • <strong>Prerequisite precision:</strong> 99.5% after expert correction — sample size also not reported<br>
+                        • <strong>Compared against:</strong> Junyi Academy, ASSISTments 2009 and 2012, OLI Engineering Statics, synthetic DKT data. All five are marked exercise-centric and lacking textbook-level prerequisite graphs, personas and rich semantics<br>
+                        • <strong>Release:</strong> the knowledge graphs and derived metadata only; raw textbook text is not distributed</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 Related Links:</strong>
+                    <a href="https://arxiv.org/abs/2609.18861" target="_blank">PersonaPath (arXiv 2609.18861)</a> |
+                    <a href="https://aclanthology.org/2026.aacl-long.154/" target="_blank">ACL Anthology 2026.aacl-long.154</a> |
+                    <a href="https://github.com/BUAA-IRIP-LLM/PersonaPath" target="_blank">GitHub repository</a>
+                </div>
+
+                <p><strong>Outlook:</strong> Moving the unit from "what did they get right" to "what do they need to know" is the contribution most likely to last.
+                Splitting the path problem into goal (destination), mastery state (starting point) and prerequisite graph (road network) carries over directly to learning paths outside school subjects, such as job training or certification prep.
+                One caveat: prerequisites are defined directly only <strong>between textbooks</strong>. Unit and concept prerequisites are induced from containment, so concept order inside a single textbook is treated coarsely.</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 Credibility Assessment:</span>
+                        <span class="credibility-score-value">8/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>Strengths:</strong> Bibliographic details, scale, construction method and the comparison table were checked against the paper (arXiv HTML v1) and the ACL Anthology entry.<br>
+                        <strong>Weaknesses:</strong> κ 0.93 and 99.5% precision <strong>come without sample sizes</strong>, so they cannot be weighed independently. Some author affiliations parsed incompletely and should be rechecked against the PDF. The actual contents and licence of the GitHub repository were not verified.
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">2. The bottleneck is personalization — 90.9% validity against 44.3% adaptivity</h3>
+                <p><strong>Status:</strong> A path passes only if it clears <strong>all three</strong> gates. Does it avoid prerequisite violations and invented concepts (validity)? Does it fit the learner's archetype and level (adaptivity)? Does it reach target mastery within the step budget while making steady progress (efficiency)?
+                The final pass rate is the product of the three. Across ten open-weight models run zero-shot and with chain-of-thought (CoT), <strong>the best result was DeepSeek-V3.1 at 29.5% in basic education and 14.6% in higher education</strong>.</p>
+
+                <div class="chart-container">
+                    <canvas id="mainChart"></canvas>
+                </div>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>Top five settings, basic education (pass rate %)</h4>
+                        <p>• <strong>DeepSeek-V3.1 zero-shot:</strong> validity 90.9 · adaptivity 44.3 · efficiency 68.1 · final <strong>29.5</strong><br>
+                        • <strong>Qwen3-30B-A3B CoT:</strong> 70.8 · 44.7 · 59.4 · final 27.7<br>
+                        • <strong>Qwen3-4B-2507 CoT:</strong> 55.8 · 43.9 · 60.2 · final 20.8<br>
+                        • <strong>R1-Distill-14B CoT:</strong> 49.9 · 43.4 · 57.1 · final 20.4<br>
+                        • <strong>Pangu-7B CoT:</strong> 29.9 · 28.5 · 46.4 · final 15.0</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>Easy to miss</h4>
+                        <p>• <strong>An adaptivity ceiling:</strong> no setting exceeds 45% adaptivity in basic education (best 44.7)<br>
+                        • <strong>The CoT effect:</strong> Qwen3-4B goes from 3.2 to 20.8 final, and from 12.5 to 43.9 adaptivity. Making the model reason out loud lifts personalization sharply<br>
+                        • <strong>An education-tuned model:</strong> InnoSpark-7B reaches about 41% validity, high for its size, but stays at 10–12% adaptivity<br>
+                        • <strong>Higher education:</strong> final pass rates of the top settings fall by half or more (29.5 → 14.6, 27.7 → 10.8, 20.8 → 5.5)</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 Related Links:</strong>
+                    <a href="https://arxiv.org/html/2609.18861" target="_blank">PersonaPath full text (Table 4)</a> |
+                    <a href="https://huggingface.co/deepseek-ai" target="_blank">DeepSeek</a> |
+                    <a href="https://huggingface.co/Qwen" target="_blank">Qwen</a>
+                </div>
+
+                <p><strong>Outlook:</strong> Half of the reason the numbers are low is the strict <strong>all-three-at-once</strong> rule. Individual metrics of 60–90% multiply down to under 30%.
+                The benchmark's value therefore lies less in the leaderboard than in <strong>showing which gate a path fails at</strong>, and the answer is consistently adaptivity.
+                One more point: every model evaluated has open weights. <strong>No proprietary models (the GPT, Claude or Gemini families) appear in the tables.</strong> That should be weighed before generalizing to "the limits of today's LLMs".</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 Credibility Assessment:</span>
+                        <span class="credibility-score-value">7/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>Strengths:</strong> All figures are taken from Table 4 of the paper. Decoding settings (temperature 0.1, vLLM, Ascend 910B) are stated in the text.<br>
+                        <strong>Weaknesses:</strong> 🔴 Text and table disagree in one place — the text says the two Llama models reach "at most 1.3%" final, while the Table 4 maximum is 0.9. This report follows the table. DeepSeek-V3.1 has no CoT row, so its CoT effect cannot be compared. Leaving out proprietary models is a design choice, not necessarily a flaw.
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">3. What makes personalization work — mastery information and step-by-step feedback</h3>
+                <p><strong>Status:</strong> In basic education the authors removed or changed three things: ① deleting mastery information from the persona, ② mixing in unrelated textbook titles, and ③ asking for the whole path in one shot instead of step by step.
+                They also report a separate comparison with retrieval-augmented generation (RAG). All four experiments point the same way. <strong>Prerequisite errors can be fixed with outside information, but personalization holds only if the learner's current state keeps being shown to the model.</strong></p>
+
+                <div class="chart-container">
+                    <canvas id="ablationChart"></canvas>
+                </div>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>What collapses when removed</h4>
+                        <p>• <strong>No mastery information:</strong> adaptivity drops 11.7–26.1 points; validity barely moves (+0.2 for Qwen3-4B)<br>
+                        • <strong>One-shot planning:</strong> validity <strong>rises</strong> 13.6–30.8 points, but adaptivity falls 4.5–28.8 and efficiency 22.1–33.8<br>
+                        • <strong>Noisy textbooks:</strong> validity plunges 27.2–54.9 points; stray textbooks cause prerequisite violations and detours<br>
+                        • <strong>Authors' conclusion:</strong> mastery information and step-by-step feedback are important inputs</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>The RAG paradox</h4>
+                        <p>• <strong>Setting:</strong> Qwen3-4B-2507 zero-shot, 1,000 basic-education personas<br>
+                        • <strong>Validity:</strong> 39.7 → 73.8 (+34.1)<br>
+                        • <strong>Adaptivity:</strong> 12.5 → 19.3 (+6.8)<br>
+                        • <strong>Efficiency:</strong> 25.8 → 18.4 (−7.4)<br>
+                        • <strong>Final:</strong> 3.2 → 2.9 (−0.3) — retrieving textbook content <strong>did not raise the final pass rate</strong></p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 Related Links:</strong>
+                    <a href="https://arxiv.org/html/2609.18861" target="_blank">PersonaPath full text (Tables 5–8)</a> |
+                    <a href="https://huggingface.co/BAAI/bge-small-zh-v1.5" target="_blank">bge-small-zh-v1.5 (RAG embedding)</a>
+                </div>
+
+                <p><strong>Outlook:</strong> The intuition that planning everything at once is more accurate is only half right. A static plan follows the rules better but drifts away from the learner.
+                The most practical lesson is that a learning-path system should be built as <strong>a closed loop of planner and state updater</strong>.
+                The RAG result also means that adding knowledge alone does not solve the personalization problem.</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 Credibility Assessment:</span>
+                        <span class="credibility-score-value">7/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>Strengths:</strong> Figures for all four experiments were taken from Tables 5–8 and the deltas were checked against the Table 4 baselines.<br>
+                        <strong>Weaknesses:</strong> The experiments cover four CoT models in basic education only. Higher-education ablations sit in Appendix B.3, which could not be read in the original and are left out. How the noise proportion was varied is not fully described in the main text. The RAG comparison is a single model and setting.
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">4. Scores on synthetic learners — the simulator decides what counts as learning</h3>
+                <p><strong>Status:</strong> PersonaPath's learners are not real students. They are 2,000 synthetic personas built from achievement archetypes (low, average and high in roughly a 1:3:1 ratio),
+                and the effect of a path is a mastery update computed by <strong>a logistic formula in the style of item response theory (IRT), with slope k = 4.0</strong>. Adaptivity and efficiency scores rise as far as this simulator judges that learning happened.</p>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>What the paper validated</h4>
+                        <p>• <strong>Persona plausibility:</strong> two educators rated 100 random personas on a 5-point scale — curriculum consistency 4.68, progression 4.37, mastery 4.11, coherence 4.33 (ICC 0.74–0.85)<br>
+                        • <strong>Simulator sensitivity:</strong> 1,000 Monte Carlo runs per configuration; the ordering low > average > high in steps-to-mastery holds<br>
+                        • <strong>Stated limitation:</strong> the relationship between benchmark scores and real learner outcomes was not tested<br>
+                        • <strong>Ethics:</strong> no real student data or personal information</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>The whole field faces the same issue</h4>
+                        <p>• <strong>StudentSim (Sept 2026):</strong> role-play LLM students "follow guidance fluently but do not reliably match the competence of the student being imitated." In chess, GPT-5.4 scores 0.23 on behavioural fidelity against 0.51 for the trained simulator<br>
+                        • <strong>Misconception faithfulness (May 2026):</strong> seven simulators revise their answers regardless of whether feedback is relevant, giving near-zero faithfulness; they behave like problem solvers, not students<br>
+                        • <strong>An old gap:</strong> a systematic review of 2010–2019 work (Käser and Alexandron, 2024) found that almost half of simulated-learner studies provided no formal validation</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 Related Links:</strong>
+                    <a href="https://arxiv.org/abs/2609.01591" target="_blank">StudentSim (arXiv 2609.01591)</a> |
+                    <a href="https://www.microsoft.com/en-us/research/blog/simulating-student-learning-for-better-ai-tutoring/" target="_blank">Microsoft Research blog</a> |
+                    <a href="https://arxiv.org/abs/2605.12748" target="_blank">Misconception faithfulness (arXiv 2605.12748)</a> |
+                    <a href="https://arxiv.org/abs/2511.06078" target="_blank">Review of LLM student simulation (arXiv 2511.06078)</a>
+                </div>
+
+                <p><strong>Outlook:</strong> By fixing the simulator as a formula, PersonaPath gains <strong>reproducibility but leaves realism open</strong>. Choosing a formula over LLM role-play sensibly sidesteps the "too-capable fake student" problem those studies expose.
+                For the same reason, a high score here means a good fit to the learner this formula describes. The next step is calibrating the simulator against real learning traces or classroom studies, which the authors themselves list as future work.</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 Credibility Assessment:</span>
+                        <span class="credibility-score-value">7/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>Strengths:</strong> The simulator formula and coefficients, persona ratings and the limitation statement were read in the original (including Appendix A.1). Three neighbouring studies were checked against their abstracts and blog post.<br>
+                        <strong>Weaknesses:</strong> 🔴 The paper contradicts itself — the sensitivity analysis mentions "15 configurations" in the text and "25 configurations" in the table caption. The "almost half unvalidated" figure is not the review's own finding but that of a 2024 review it cites. The mastery threshold τ for the main experiments was not found in the text.
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">5. The neighbouring benchmarks — hand over the structure, let the model choose</h3>
+                <p><strong>Status:</strong> Several 2026 studies measure learning paths with LLMs. They share one observation: <strong>performance jumps when prerequisite structure is given explicitly rather than inferred by the model.</strong>
+                PersonaPath's RAG and noise experiments point the same way.</p>
+
+                <div class="chart-container">
+                    <canvas id="kstChart"></canvas>
+                </div>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>The effect of supplying structure</h4>
+                        <p>• <strong>Next-step benchmark based on Knowledge Space Theory (Nov 2026):</strong> four mathematics domains, six models, 2,400 responses. Exact-set accuracy is 61.3% with descriptions only and 62.8% when asked to reconstruct prerequisites, but <strong>96.3% with prerequisites supplied and 98.2% with the full knowledge space</strong><br>
+                        • <strong>Authors' conclusion:</strong> asking models to reconstruct a prerequisite graph gave no evidence of better next-step selection, and scores do not establish learning benefit</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>Two other approaches</h4>
+                        <p>• <strong>K12-KGraph (May 2026):</strong> a curriculum graph from People's Education Press textbooks in four subjects, with 23,640 multi-select questions. Of five task families, <strong>prerequisites and neighbouring concepts are hardest</strong>; Gemini-3-Flash reaches 57% exact match<br>
+                        • <strong>KNOWPLAN (Aug 2026):</strong> degree planning. It extracts the curriculum before seeing any profile, then optimizes with a constraint solver (CP-SAT) — 99.5% of requests certified, a 0.015 utility gap to the gold graph</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 Related Links:</strong>
+                    <a href="https://arxiv.org/abs/2611.13667" target="_blank">KST next-step benchmark (arXiv 2611.13667)</a> |
+                    <a href="https://arxiv.org/abs/2605.09635" target="_blank">K12-KGraph (arXiv 2605.09635)</a> |
+                    <a href="https://arxiv.org/abs/2608.06530" target="_blank">KNOWPLAN (arXiv 2608.06530)</a>
+                </div>
+
+                <p><strong>Outlook:</strong> The direction is shifting from "the LLM does everything" to <strong>"data and solvers hold the structure; the LLM chooses and explains."</strong>
+                PersonaPath tackles personalization (personas and mastery states) more directly than any of its neighbours, while KNOWPLAN shows the other extreme of handing hard constraints to a solver.
+                Combining them — a solver blocks prerequisite violations while the LLM concentrates on adaptivity — is a natural candidate for the next experiment (this report's inference).</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 Credibility Assessment:</span>
+                        <span class="credibility-score-value">6/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>Strengths:</strong> The key figures for all three studies were checked against their arXiv abstracts.<br>
+                        <strong>Weaknesses:</strong> All three were read <strong>at abstract level only</strong>; their methods sections were not reviewed. Tasks, data and metrics differ, so the numbers cannot be compared directly. The benefit of a solver-plus-LLM hybrid is this report's hypothesis, not a tested result.
+                    </div>
+                </div>
+
+                <div class="callout">
+                    <strong>Read next:</strong> Section 2 of <a href="benchmark-integrity-tod-development-20261014-en.html">The Scorekeepers Are Now Being Audited</a>, "Benchmarks had been modelling the user wrongly", covers the same problem in dialogue systems.
+                    PersonaPath's synthetic learners are the learning-path field's answer to it — and an answer not yet validated.
+                </div>
+            </section>
+
+            <!-- SECTION 2 -->
+            <section id="competitive" class="section">
+                <h2 class="section-title">Competitive Landscape and Positioning</h2>
+
+                <h3 class="subsection-title">A four-layer structure — where the ground truth comes from</h3>
+                <p style="margin-bottom: 1rem; color: #4a4a4a; font-size: 0.95rem;">Public assets for evaluating learning paths and learner models fall into four layers by where their ground truth comes from. This grouping is proposed by this report:
+                ① real answer logs, ② curriculum structure, ③ structure plus simulated learners, ④ the fidelity of learner simulators themselves.</p>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Asset</th>
+                            <th>Layer</th>
+                            <th>What it measures</th>
+                            <th>Learner</th>
+                            <th>Scoring</th>
+                            <th>Language</th>
+                            <th>Dialogue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>ASSISTments · Junyi · OLI</strong></td>
+                            <td>① real logs</td>
+                            <td>Next-item correctness prediction, item recommendation</td>
+                            <td>Real student logs</td>
+                            <td>Prediction accuracy</td>
+                            <td>English, Chinese</td>
+                            <td>None</td>
+                        </tr>
+                        <tr>
+                            <td><strong>K12-KGraph / K12-Bench</strong></td>
+                            <td>② structure</td>
+                            <td>Curriculum knowledge (prerequisites, neighbours, evidence and more; 5 task families)</td>
+                            <td>None</td>
+                            <td>Multi-select answer key</td>
+                            <td>Chinese (inferred)</td>
+                            <td>None</td>
+                        </tr>
+                        <tr>
+                            <td><strong>KST next-step benchmark</strong></td>
+                            <td>② structure</td>
+                            <td>The set of admissible next steps per knowledge state</td>
+                            <td>Admissible knowledge states</td>
+                            <td>Exact-set match</td>
+                            <td>Not stated</td>
+                            <td>None</td>
+                        </tr>
+                        <tr>
+                            <td><strong>KNOWPLAN</strong></td>
+                            <td>② structure + solver</td>
+                            <td>Feasibility and utility of degree plans</td>
+                            <td>Student profile</td>
+                            <td>Utility against gold graph</td>
+                            <td>English (inferred)</td>
+                            <td>None</td>
+                        </tr>
+                        <tr>
+                            <td><strong>PersonaPath</strong></td>
+                            <td>③ structure + simulation</td>
+                            <td>Personalized path to a goal (validity, adaptivity, efficiency)</td>
+                            <td>2,000 synthetic personas + IRT-style updates</td>
+                            <td>Rules and formulas (no LLM judge)</td>
+                            <td>Chinese</td>
+                            <td>None (closed-loop planning)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>StudentSimEval</strong></td>
+                            <td>④ simulator fidelity</td>
+                            <td>Whether a fake student behaves like a real one</td>
+                            <td>Checked against 60 real students</td>
+                            <td>Behavioural fidelity, guidance responsiveness</td>
+                            <td>English</td>
+                            <td>Yes (tutoring)</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3 class="subsection-title">Where PersonaPath sits — what it has and what it lacks</h3>
+                <div class="chart-container">
+                    <canvas id="radarChart"></canvas>
+                </div>
+                <p style="font-size: 0.82rem; color: #4a4a4a;">Axis scores (0–5) are this report's qualitative reading of each paper's published design. They are not measurements and are not meant to rank the assets.</p>
+
+                <h3 class="subsection-title">Five shifts in the field</h3>
+                <ul class="key-findings">
+                    <li><strong>The unit is moving:</strong> from the next "item" to the next "piece of knowledge". Benchmarks that handle goals, mastery and prerequisites together have started to appear.</li>
+                    <li><strong>Combined pass rules:</strong> instead of averaging one metric, more benchmarks require every condition to hold. Where a system fails becomes more informative than its rank.</li>
+                    <li><strong>Structure is being supplied:</strong> results such as accuracy rising from 61% to 96% when prerequisites are given favour designs that keep structure outside the model.</li>
+                    <li><strong>Simulators must now be validated:</strong> studies keep finding synthetic learners too capable or too quick to abandon misconceptions, and the call to "measure the fake student first" is growing.</li>
+                    <li><strong>Chinese curriculum assets dominate:</strong> both PersonaPath and K12-KGraph rest on People's Education Press textbooks. Porting to other languages and curricula remains open.</li>
+                </ul>
+            </section>
+
+            <!-- SECTION 3 -->
+            <section id="application-ideas" class="section">
+                <h2 class="section-title">Application Ideas</h2>
+                <p style="margin-bottom: 1rem; color: #4a4a4a;">Approaches observed in the field.</p>
+
+                <div style="background: #fafafa; padding: 1.5rem; border-left: 3px solid #e5e5e5;">
+                    <p style="margin-bottom: 1rem; line-height: 1.6;">1. <strong>See which gate fails</strong> - When evaluating a learning-path feature, measure validity, adaptivity and efficiency separately instead of one score, and report the share that clears all three</p>
+                    <p style="margin-bottom: 1rem; line-height: 1.6;">2. <strong>Close the loop on learner state</strong> - Rather than issuing a complete plan up front, test a structure that takes the learner's mastery change and re-selects the next step</p>
+                    <p style="line-height: 1.6;">3. <strong>Measure the simulator first</strong> - Before evaluating a system on synthetic learners, check against a small set of real learning records how closely those synthetic learners behave like real ones</p>
+                </div>
+            </section>
+
+            <!-- SECTION 4 -->
+            <section id="executive-summary" class="section">
+                <h2 class="section-title">Executive Summary</h2>
+
+                <div class="executive-summary">
+                    <h3 style="font-size: 0.95rem; margin-bottom: 0.4rem; color: #1a1a1a;">Key Points</h3>
+                    <ul class="key-findings">
+                        <li><strong>What it is:</strong> PersonaPath (AACL 2026) tests whether LLMs can plan a personalized learning path to a goal, using a knowledge graph of 347 Chinese textbooks and 2,000 synthetic learners.</li>
+                        <li><strong>Results:</strong> The best final pass rate is 29.5% in basic education and 14.6% in higher education (DeepSeek-V3.1). Validity reaches 90.9%, but adaptivity never exceeds 45%.</li>
+                        <li><strong>Why:</strong> Removing mastery information cuts adaptivity by up to 26 points; one-shot planning raises validity but collapses adaptivity and efficiency. Personalization depends on step-by-step state feedback.</li>
+                        <li><strong>The limit of RAG:</strong> Adding textbook retrieval lifts validity by 34 points yet lowers the final pass rate by 0.3. More knowledge does not fix personalization.</li>
+                        <li><strong>How to read it:</strong> The scores measure planning on an IRT-style formula simulator. Their link to real learning is untested; the benchmark is Chinese-only, covers open-weight models only, and has no dialogue.</li>
+                    </ul>
+
+                    <h3 style="font-size: 0.95rem; margin-top: 1rem; margin-bottom: 0.5rem; color: #1a1a1a;">Selection Guide</h3>
+                    <p style="font-size: 0.92rem; line-height: 1.8;">
+                        <strong>Teams building learning-path features → read the ablations (Tables 6–8) before the leaderboard</strong><br>
+                        Why: knowing which input, when removed, breaks which gate feeds straight into design decisions.<br>
+                        <strong>Teams designing evaluation → borrow the all-three pass rule and per-gate breakdown</strong><br>
+                        Why: it exposes bottlenecks an average hides. The simulator's realism still needs separate validation.<br>
+                        <strong>Researchers → porting to other languages and curricula, and calibrating the simulator, are open</strong><br>
+                        Why: the authors list both as limitations, and no neighbouring study has filled them yet.
+                    </p>
+                </div>
+
+                <p style="margin-top: 1rem; font-size: 0.95rem; color: #4a4a4a;"><strong>Overall Assessment:</strong> Positive. Defining "personalized learning paths" as a single reproducible task, and decomposing results to show that the bottleneck is fitting the learner rather than knowledge, is real progress. The meaning of the scores is still tied to how realistic the synthetic-learner simulator is, and minor text–table inconsistencies mean table values should be checked before citing.</p>
+
+                <div class="overall-credibility">
+                    <h3>📋 Overall Credibility</h3>
+                    <div class="overall-credibility-score">7.0/10</div>
+                    <div class="overall-credibility-details">
+                        <p><strong>Assessment:</strong> PersonaPath's design, figures and limitations were checked directly in the paper. Neighbouring studies were checked at abstract level; the four-layer grouping and the hybrid-design suggestion are this report's interpretation.</p>
+                        <p><strong>Key strengths:</strong> Result, ablation and RAG figures were copied from the original tables, and baselines and deltas were cross-checked. Two internal inconsistencies (Llama 1.3% vs 0.9%, 15 vs 25 configurations) were found and flagged.</p>
+                        <p><strong>Improvement priorities:</strong> ① 🔴 Appendices B.3 (higher-education ablations), E (error cases) and A.4 (verification guidelines) were not read in the original. ② 🔴 Sample sizes behind κ 0.93 and 99.5% precision are not disclosed. ③ The GitHub repository's actual contents and licence were not verified. ④ The three neighbouring studies were read at abstract level only.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 5 -->
+            <section id="terminology" class="section">
+                <h2 class="section-title" style="font-size: 0.95rem; margin-bottom: 0.4rem;">Key Terminology</h2>
+                <div style="background: #fafafa; padding: 0.75rem 1rem; border-left: 3px solid #e5e5e5; font-size: 0.87rem;">
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Learning path planning</strong> — Deciding what a learner should study, and in what order, to get from their current state to a goal.
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Exercise-centric vs knowledge-centric</strong> — Whether the system picks the next "exercise" to solve or the next "knowledge" (textbook, unit, concept) to learn.
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Prerequisite</strong> — A relation where B must be known before A can be learned. Drawn as a directed graph, it must contain no cycles (a DAG).
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Persona</strong> — A fictional learner profile with an achievement level, goal, grade and mastery state. PersonaPath synthesizes 2,000 of them.
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Item response theory (IRT)</strong> — A testing theory that computes the probability of a correct answer from the gap between learner ability and item difficulty. PersonaPath's simulator uses a formula of this kind.
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Zone of proximal development (ZPD)</strong> — The range of difficulty a learner cannot manage alone but can with help. It is the theoretical basis of the adaptivity metric.
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Cog-Gap</strong> — The average gap between the learner's mastery and the difficulty of the chosen concept. Lower means a better fit.
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Chain-of-thought (CoT)</strong> — A prompting method that asks the model to write out its reasoning before answering.
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Retrieval-augmented generation (RAG)</strong> — Retrieving outside material and adding it to the prompt before the model answers.
+                    </div>
+                    <div>
+                        <strong>Knowledge Space Theory</strong> — A mathematical theory of the possible knowledge states a learner can hold and the moves between them.
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 6 -->
+            <section id="sources" class="section">
+                <div class="sources">
+                    <h3>References</h3>
+                    <p><strong>Data collected:</strong> December 11, 2026</p>
+                    <ul>
+                        <li>• <a href="https://arxiv.org/abs/2609.18861" target="_blank">Liu et al. — PersonaPath: Towards Knowledge-Centric Personalized Learning Path Planning (arXiv 2609.18861, 2026-09-16)</a></li>
+                        <li>• <a href="https://arxiv.org/html/2609.18861" target="_blank">PersonaPath HTML full text v1 (Tables 1–8, Appendix A.1)</a></li>
+                        <li>• <a href="https://aclanthology.org/2026.aacl-long.154/" target="_blank">ACL Anthology — 2026.aacl-long.154 (AACL-IJCNLP 2026, pp. 3387–3423)</a></li>
+                        <li>• <a href="https://github.com/BUAA-IRIP-LLM/PersonaPath" target="_blank">BUAA-IRIP-LLM/PersonaPath (GitHub, cited in the paper's footnote)</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2611.13667" target="_blank">Steiner &amp; Hochweber — Benchmarking LLM Next-Step Recommendations with Knowledge Space Theory (arXiv 2611.13667, 2026-11-10)</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2605.09635" target="_blank">Liang et al. — K12-KGraph (arXiv 2605.09635, v4 2026-10-03)</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2608.06530" target="_blank">Cao et al. — KNOWPLAN: Knowledge-Driven AI Agents for Smart Degree Pathway Planning (arXiv 2608.06530, 2026-08-06)</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2609.01591" target="_blank">Yang et al. — StudentSim: Training LLM-based Student Simulators (arXiv 2609.01591, 2026-09-01)</a></li>
+                        <li>• <a href="https://www.microsoft.com/en-us/research/blog/simulating-student-learning-for-better-ai-tutoring/" target="_blank">Microsoft Research — Simulating student learning for better AI tutoring (2026-10-12)</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2605.12748" target="_blank">Do et al. — Simulating Students or Sycophantic Problem Solving? (arXiv 2605.12748, 2026-05-12)</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2511.06078" target="_blank">Marquez-Carpintero et al. — Simulating Students with Large Language Models: A Review (arXiv 2511.06078; Computer Science Review 62, 2026)</a></li>
+                    </ul>
+                    <p style="margin-top: 0.5rem; font-size: 0.72rem; color: #808080;"><em>Read alongside: <a href="ai-learning-pathways-20251107-en.html">AI Learning Pathways: Latest Trends in Personalized Learning and Skill Development</a> — that piece maps the services; this one asks how to measure them.</em></p>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <script>
+        new Chart(document.getElementById('mainChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['DeepSeek-V3.1 (0-shot)', 'Qwen3-30B-A3B (CoT)', 'Qwen3-4B-2507 (CoT)', 'R1-Distill-14B (CoT)', 'Pangu-7B (CoT)'],
+                datasets: [
+                    { label: 'Validity', data: [90.9, 70.8, 55.8, 49.9, 29.9], backgroundColor: 'rgba(59, 130, 246, 0.7)', borderColor: 'rgb(59, 130, 246)', borderWidth: 1 },
+                    { label: 'Adaptivity', data: [44.3, 44.7, 43.9, 43.4, 28.5], backgroundColor: 'rgba(249, 115, 22, 0.7)', borderColor: 'rgb(249, 115, 22)', borderWidth: 1 },
+                    { label: 'Efficiency', data: [68.1, 59.4, 60.2, 57.1, 46.4], backgroundColor: 'rgba(34, 197, 94, 0.7)', borderColor: 'rgb(34, 197, 94)', borderWidth: 1 },
+                    { label: 'Final pass', data: [29.5, 27.7, 20.8, 20.4, 15.0], backgroundColor: 'rgba(239, 68, 68, 0.7)', borderColor: 'rgb(239, 68, 68)', borderWidth: 1 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { title: { display: true, text: 'Basic education pass rates (%) — PersonaPath Table 4' } },
+                scales: { y: { beginAtZero: true, max: 100 } } }
+        });
+        new Chart(document.getElementById('ablationChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['Qwen3-4B-2507', 'Pangu-7B', 'R1-Distill-14B', 'Qwen3-30B-A3B'],
+                datasets: [
+                    { label: 'No mastery info → change in adaptivity', data: [-22.8, -11.7, -17.1, -26.1], backgroundColor: 'rgba(249, 115, 22, 0.7)', borderColor: 'rgb(249, 115, 22)', borderWidth: 1 },
+                    { label: 'One-shot plan → change in validity', data: [30.8, 18.1, 28.0, 13.6], backgroundColor: 'rgba(59, 130, 246, 0.7)', borderColor: 'rgb(59, 130, 246)', borderWidth: 1 },
+                    { label: 'One-shot plan → change in adaptivity', data: [-23.3, -4.5, -23.5, -28.8], backgroundColor: 'rgba(168, 85, 247, 0.7)', borderColor: 'rgb(168, 85, 247)', borderWidth: 1 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { title: { display: true, text: 'Ablation deltas (points, basic education, CoT) — Tables 6 and 8' } },
+                scales: { y: { beginAtZero: true } } }
+        });
+        new Chart(document.getElementById('kstChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['Descriptions only', 'Asked to reconstruct prerequisites', 'Prerequisites supplied', 'Full knowledge space supplied'],
+                datasets: [{ label: 'Next-step exact-set accuracy (%) — KST benchmark (arXiv 2611.13667)', data: [61.3, 62.8, 96.3, 98.2],
+                    backgroundColor: ['rgba(148, 163, 184, 0.7)', 'rgba(148, 163, 184, 0.7)', 'rgba(34, 197, 94, 0.7)', 'rgba(34, 197, 94, 0.7)'], borderWidth: 1 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+        });
+        new Chart(document.getElementById('radarChart').getContext('2d'), {
+            type: 'radar',
+            data: {
+                labels: ['Curriculum structure', 'Personalization (persona, mastery)', 'Goal-directed planning', 'Learner realism', 'Multilingual', 'Dialogue interaction'],
+                datasets: [
+                    { label: 'PersonaPath', data: [5, 5, 5, 2, 1, 0], borderColor: 'rgb(239, 68, 68)', backgroundColor: 'rgba(239, 68, 68, 0.15)' },
+                    { label: 'K12-Bench', data: [5, 0, 1, 0, 1, 0], borderColor: 'rgb(59, 130, 246)', backgroundColor: 'rgba(59, 130, 246, 0.15)' },
+                    { label: 'KNOWPLAN', data: [4, 3, 5, 1, 1, 0], borderColor: 'rgb(34, 197, 94)', backgroundColor: 'rgba(34, 197, 94, 0.15)' },
+                    { label: 'StudentSimEval', data: [1, 4, 1, 5, 1, 4], borderColor: 'rgb(168, 85, 247)', backgroundColor: 'rgba(168, 85, 247, 0.15)' }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { r: { beginAtZero: true, max: 5, ticks: { stepSize: 1 } } } }
+        });
+    </script>
+
+    <!-- Interaction Components -->
+    <div class="interaction-section">
+        <div class="interaction-card">
+            <div class="interaction-header">
+                <h2 class="interaction-title">💬 Comments & Reactions</h2>
+                <div class="like-section">
+                    <button id="like-btn" class="like-btn">
+                        <span>🤍</span> Like
+                    </button>
+                    <span class="like-count" id="like-count">0</span>
+                </div>
+            </div>
+
+            <div class="comment-form">
+                <div class="comment-input-group">
+                    <label for="comment-author">Name (optional)</label>
+                    <input type="text" id="comment-author" placeholder="Anonymous" maxlength="50">
+                </div>
+                <div class="comment-input-group">
+                    <label for="comment-content">Your Comment</label>
+                    <textarea id="comment-content" placeholder="Share your thoughts..." maxlength="1000"></textarea>
+                </div>
+                <button id="comment-submit" class="comment-submit-btn">Post Comment</button>
+            </div>
+
+            <div id="comments-list" class="comments-list">
+                <p style="color: #999; text-align: center; padding: 2rem;">Loading comments...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="../assets/interaction.js"></script>
+    <!-- Shared theme (Ink & Paper) -->
+    <script src="../assets/theme.js"></script>
+
+</body>
+</html>

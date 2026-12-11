@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PersonaPath を読み解く — 学習経路AIがつまずくのは道ではなく学習者だ</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary-navy: #001e5c; --secondary-navy: #003d8f; --accent-navy: #0052b8;
+            --primary-color: #1a1a1a; --secondary-color: #4a4a4a; --tertiary-color: #808080;
+            --bg-white: #ffffff; --bg-subtle: #fafafa; --border-color: #e5e5e5;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            line-height: 1.7; color: #1a1a1a; background: #fafafa; padding: 0; font-size: 16px; font-weight: 400;
+        }
+        .container { max-width: 1000px; margin: 2rem auto; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .header {
+            background: linear-gradient(135deg, var(--primary-navy) 0%, var(--secondary-navy) 100%);
+            color: white; padding: 2rem 2.5rem 1.5rem; text-align: center; position: relative;
+            border-bottom: 3px solid var(--primary-navy);
+        }
+        .header-actions { position: absolute; top: 1rem; right: 1.5rem; display: flex; gap: 0.75rem; z-index: 10; }
+        .back-btn {
+            padding: 0.3rem 0.6rem; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1);
+            color: white; border-radius: 3px; cursor: pointer; font-size: 0.75rem; font-weight: 500;
+            transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); }
+        .language-switcher { display: flex; gap: 0.3rem; }
+        .lang-btn {
+            padding: 0.3rem 0.6rem; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1);
+            color: white; border-radius: 3px; cursor: pointer; font-size: 0.75rem; font-weight: 500; transition: all 0.2s ease;
+        }
+        .lang-btn:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); }
+        .lang-btn.active { background: white; color: var(--primary-navy); border-color: white; }
+        .header h1 { font-size: 1.1rem; margin-bottom: 0.15rem; line-height: 1.3; }
+        .header .subtitle { font-size: 0.85rem; margin-top: 0.25rem; opacity: 0.9; }
+        .header .meta { margin-top: 0.5rem; font-size: 0.7rem; opacity: 0.8; }
+        .content { padding: 1.5rem; }
+        .section { margin-bottom: 1.5rem; page-break-inside: avoid; }
+        .section-title { font-size: 1.3rem; color: #1a1a1a; margin-bottom: 0.4rem; padding-bottom: 0.25rem; border-bottom: 2px solid #1a1a1a; }
+        .subsection-title { font-size: 1.02rem; color: #1a1a1a; margin-top: 1rem; margin-bottom: 0.5rem; font-weight: 600; }
+        .executive-summary { background: #fafafa; border-left: 3px solid #e5e5e5; padding: 1rem; margin-bottom: 1rem; border-radius: 4px; }
+        .key-findings { list-style: none; }
+        .key-findings li { padding: 0.4rem 0; padding-left: 1.5rem; position: relative; font-size: 0.9rem; }
+        .key-findings li:before { content: "→"; position: absolute; left: 0; color: #1a1a1a; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.76rem; }
+        th, td { padding: 0.5rem; text-align: left; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+        th { background: #fafafa; font-weight: 600; }
+        tr:hover { background: #fafafa; }
+        .chart-container { position: relative; height: 300px; margin: 1rem 0; padding: 0.75rem; border-radius: 4px; border: 1px solid #e5e5e5; }
+        .sources { background: #fafafa; padding: 1rem; border-radius: 4px; margin-top: 1rem; font-size: 0.74rem; }
+        .sources ul { list-style: none; }
+        .sources li { padding: 0.25rem 0; }
+        .sources a { color: #1a1a1a; text-decoration: none; }
+        .trend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1rem; }
+        .trend-card { background: white; border: 1px solid #e5e5e5; border-radius: 4px; padding: 1.5rem; }
+        .trend-card h4 { font-size: 0.93rem; margin-bottom: 0.5rem; color: #1a1a1a; }
+        .trend-card p { font-size: 0.85rem; line-height: 1.6; }
+        .related-links { background: #f0f7ff; border-left: 3px solid #0052b8; padding: 0.75rem 1rem; margin: 1rem 0; border-radius: 4px; font-size: 0.85rem; }
+        .related-links strong { color: #001e5c; font-size: 0.8rem; display: block; margin-bottom: 0.4rem; }
+        .related-links a { color: #0052b8; text-decoration: none; font-weight: 500; }
+        .related-links a:hover { text-decoration: underline; }
+        .callout { background: #fffbea; border-left: 3px solid #c9a87c; padding: 0.85rem 1rem; margin: 1rem 0; border-radius: 4px; font-size: 0.87rem; line-height: 1.65; }
+        .credibility-score { background: #f7f7f7; border: 1px solid #e5e5e5; border-radius: 4px; padding: 0.6rem 0.85rem; margin: 0.85rem 0; font-size: 0.78rem; }
+        .credibility-score-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
+        .credibility-score-label { font-weight: 600; }
+        .credibility-score-value { font-weight: 700; }
+        .credibility-score-details { color: #4a4a4a; line-height: 1.55; }
+        .overall-credibility { background: #f7f7f7; border: 1px solid #e5e5e5; border-radius: 4px; padding: 1rem 1.2rem; margin-top: 1rem; }
+        .overall-credibility h3 { font-size: 0.93rem; margin-bottom: 0.5rem; }
+        .overall-credibility-score { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .overall-credibility-details p { font-size: 0.83rem; line-height: 1.6; margin-bottom: 0.3rem; }
+        @media (max-width: 768px) {
+            .trend-grid { grid-template-columns: 1fr; }
+            .header-actions { position: static; display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+            .header { padding-top: 1rem; text-align: center; }
+            .language-switcher { justify-content: center; }
+            .back-btn { order: -1; }
+        }
+        @media print { body { padding: 0; font-size: 12px; } .container { box-shadow: none; } .header-actions { display: none; } }
+
+        /* Interaction Components Styles */
+        .interaction-section { max-width: 1000px; margin: 1.5rem auto; padding: 0 1.5rem; }
+        .interaction-card { background: #fafafa; border: 1px solid #e5e5e5; padding: 1.5rem; margin-bottom: 1rem; }
+        .interaction-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid #ddd; }
+        .interaction-title { font-size: 1.05rem; font-weight: 600; color: #333; }
+        .like-section { display: flex; align-items: center; gap: 0.75rem; }
+        .like-btn { background: #fff; color: #666; border: 1px solid #ddd; padding: 0.4rem 0.8rem; cursor: pointer; font-size: 0.87rem; display: flex; align-items: center; gap: 0.3rem; }
+        .like-btn:hover { background: #f5f5f5; border-color: #ccc; }
+        .like-btn.liked { color: #e74c3c; border-color: #e74c3c; }
+        .like-count { font-size: 0.87rem; color: #666; }
+        .comment-form { margin-bottom: 1.5rem; }
+        .comment-input-group { margin-bottom: 0.75rem; }
+        .comment-input-group label { display: block; margin-bottom: 0.3rem; font-weight: 500; color: #555; font-size: 0.82rem; }
+        .comment-input-group input, .comment-input-group textarea { width: 100%; padding: 0.5rem; border: 1px solid #ddd; font-family: inherit; font-size: 0.87rem; }
+        .comment-input-group input:focus, .comment-input-group textarea:focus { outline: none; border-color: #999; }
+        .comment-input-group textarea { min-height: 80px; resize: vertical; }
+        .comment-submit-btn { background: #333; color: white; border: none; padding: 0.5rem 1.2rem; cursor: pointer; font-size: 0.87rem; }
+        .comment-submit-btn:hover { background: #555; }
+        .comment-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .comments-list { margin-top: 1.5rem; }
+        .comment-item { background: #fff; border-left: 2px solid #ddd; padding: 0.75rem; margin-bottom: 0.75rem; }
+        .comment-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.3rem; padding-bottom: 0; border: none; }
+        .comment-author { font-weight: 600; color: #333; font-size: 0.82rem; }
+        .comment-hash { font-size: 0.7rem; color: #999; font-family: monospace; }
+        .comment-time { font-size: 0.7rem; color: #999; margin-left: auto; }
+        .comment-content { color: #555; line-height: 1.5; font-size: 0.87rem; }
+        @media (max-width: 600px) { .interaction-header { flex-direction: column; align-items: flex-start; gap: 0.5rem; } }
+    </style>
+    <!-- 🔴 共有テーマ (Ink & Paper) -->
+    <link rel="stylesheet" href="../assets/theme.css">
+
+<!-- meta:auto -->
+<meta name="description" content="合成学習者2,000人、三条件の同時合格、最高29.5% — AACL 2026 のベンチマークが示したことと、示せなかったこと">
+<link rel="canonical" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ja.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AI Trend Analysis Reports">
+<meta property="og:title" content="PersonaPath を読み解く — 学習経路AIがつまずくのは道ではなく学習者だ">
+<meta property="og:description" content="合成学習者2,000人、三条件の同時合格、最高29.5% — AACL 2026 のベンチマークが示したことと、示せなかったこと">
+<meta property="og:url" content="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ja.html">
+<meta property="og:locale" content="ja_JP">
+<meta property="article:published_time" content="2026-12-11">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="PersonaPath を読み解く — 学習経路AIがつまずくのは道ではなく学習者だ">
+<meta name="twitter:description" content="合成学習者2,000人、三条件の同時合格、最高29.5% — AACL 2026 のベンチマークが示したことと、示せなかったこと">
+<link rel="alternate" hreflang="ko" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ko.html">
+<link rel="alternate" hreflang="en" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-en.html">
+<link rel="alternate" hreflang="ja" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ja.html">
+<link rel="alternate" hreflang="x-default" href="https://vinni-tokyo.github.io/AI_Trend_Analysis_Reports/reports/personapath-learning-path-planning-benchmark-20261211-ko.html">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-actions">
+                <a href="../index.html" class="back-btn">← トップ</a>
+                <button id="theme-btn" class="theme-btn" type="button" title="明るさの切り替え" aria-label="明るさの切り替え">◐</button>
+                <div class="language-switcher">
+                    <button onclick="window.location.href='personapath-learning-path-planning-benchmark-20261211-ko.html'" class="lang-btn">한국어</button>
+                    <button onclick="window.location.href='personapath-learning-path-planning-benchmark-20261211-en.html'" class="lang-btn">English</button>
+                    <button onclick="window.location.href='personapath-learning-path-planning-benchmark-20261211-ja.html'" class="lang-btn active">日本語</button>
+                </div>
+            </div>
+            <h1>PersonaPath を読み解く<br>— 学習経路AIがつまずくのは道ではなく学習者だ</h1>
+            <div class="subtitle">合成学習者2,000人、三条件の同時合格、最高29.5% — AACL 2026 のベンチマークが示したことと、示せなかったこと</div>
+            <div class="meta">レポート作成日：2026年12月11日 | 詳細版レポート（10ページ以上） | データ収集：2026年12月11日</div>
+        </div>
+
+        <div class="content">
+
+            <!-- SECTION 1 -->
+            <section id="trends" class="section">
+                <h2 class="section-title">主要トレンド Top 5</h2>
+
+                <div class="callout">
+                    <strong>このレポートの主張</strong><br>
+                    PersonaPath の結果を「大規模言語モデルはまだ学習経路を組めない」とまとめると、半分しか読んでいないことになります。
+                    最も強いモデルは<strong>前提関係を守ること（妥当性90.9%）はおおむねできましたが、学習者に合わせること（適応性44.3%）で崩れました。</strong>
+                    そして学習者への適合は、モデルの大きさよりも<strong>習熟状態を一歩ごとに受け取り直す閉じたループ</strong>に左右されていました。
+                    ただし、その習熟状態は実際の生徒ではなく<strong>数式で動く合成学習者</strong>から得たものです。点数は「現実の学習効果」ではなく「シミュレーター上での計画能力」として読む必要があります。
+                </div>
+
+                <h3 class="subsection-title">1. 課題の捉え直し — 「次の問題」から「次の知識」へ</h3>
+                <p><strong>現状：</strong>PersonaPath は北京航空航天大学（Beihang University）の研究者を中心とする9人の論文で、2026年9月16日に arXiv に公開され、AACL-IJCNLP 2026 本会議（長編、3387〜3423ページ）に採録されました。
+                著者らは、これまでの学習経路推薦の多くが<strong>解答記録から次に解く問題を選ぶもの（演習問題中心、Exercise-Centric）</strong>だったと指摘します。
+                正誤の記録がまったく同じ2人の生徒でも、目標が違えば必要な道筋は異なる、というのが出発点です。そこで課題を<strong>教科書・単元・概念のうち次に何を学ぶかを選ぶもの（知識中心、Knowledge-Centric）</strong>として定義し直しました。</p>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>知識の地図（中国の教科書がもと）</h4>
+                        <p>• <strong>規模：</strong>77科目、教科書347冊、単元1,751、概念4,092<br>
+                        • <strong>段階：</strong>小学校71冊・中学校58冊・高校78冊・大学140冊（45科目）<br>
+                        • <strong>出典：</strong>基礎教育は人民教育出版社の教科書、高等教育は国家スマート教育プラットフォームの資料<br>
+                        • <strong>前提関係：</strong>教科書間の有向辺411本。循環はゼロ（DAG を確認）<br>
+                        • <strong>作り方：</strong>DeepSeek-V3 が目次と概念を抽出し、専門家2人が確認・修正</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>検証の数字と、空いている欄</h4>
+                        <p>• <strong>専門家間の一致：</strong>Cohen の κ = 0.93。ただし<strong>検証に使った部分集合の大きさは書かれていません</strong><br>
+                        • <strong>前提関係の精度：</strong>専門家の修正後に99.5%。標本の大きさはやはり未記載<br>
+                        • <strong>比較対象：</strong>Junyi Academy、ASSISTments 2009・2012、OLI Engineering Statics、合成 DKT データ。5つとも演習問題中心で、教科書レベルの前提グラフ・学習者ペルソナ・豊かな意味情報を持たないとされています<br>
+                        • <strong>公開範囲：</strong>知識グラフと派生メタデータのみ。教科書の本文は配布しません</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 関連リンク:</strong>
+                    <a href="https://arxiv.org/abs/2609.18861" target="_blank">PersonaPath（arXiv 2609.18861）</a> |
+                    <a href="https://aclanthology.org/2026.aacl-long.154/" target="_blank">ACL Anthology 2026.aacl-long.154</a> |
+                    <a href="https://github.com/BUAA-IRIP-LLM/PersonaPath" target="_blank">GitHub リポジトリ</a>
+                </div>
+
+                <p><strong>展望：</strong>単位を「何を正解したか」から「何を知る必要があるか」へ移したことは、この論文で最も長く残る貢献でしょう。
+                目標（行き先）、習熟状態（出発点）、前提グラフ（道路網）という三つの要素に経路の問題を分ける枠組みは、教科の外の学習経路、たとえば職業訓練や資格の準備にもそのまま持ち込めます。
+                一方で、前提関係を直接定義しているのは<strong>教科書の間</strong>だけで、単元・概念の前提関係は包含関係から導いています。そのため同じ教科書の中での概念の順序は粗く扱われます。</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 信頼性評価:</span>
+                        <span class="credibility-score-value">8/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>強み：</strong>書誌情報・規模・作り方・比較表を、論文本文（arXiv HTML v1）と ACL Anthology で直接確認しました。<br>
+                        <strong>改善点：</strong>κ 0.93 と精度99.5% は<strong>標本の大きさが公開されていないため</strong>、独立に重みを判断できません。著者の所属の一部は本文の抽出が不完全で、PDF で確認し直す必要があります。GitHub リポジトリの実際の公開範囲とライセンスは確認できていません。
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">2. ボトルネックは個別化 — 妥当性90.9% に対し適応性44.3%</h3>
+                <p><strong>現状：</strong>一本の経路は三つの関門を<strong>すべて</strong>越えて初めて合格します。前提関係に違反せず、地図にない概念をでっち上げないか（妥当性）。学習者の類型と水準に合っているか（適応性）。決められた歩数のうちに目標の習熟に届き、着実に伸びているか（効率性）。
+                最終合格率は三つの指標の積です。オープンなモデル10種をゼロショットと思考の連鎖（CoT）で動かした結果、<strong>最高は DeepSeek-V3.1 の基礎教育29.5%、高等教育14.6%</strong>でした。</p>
+
+                <div class="chart-container">
+                    <canvas id="mainChart"></canvas>
+                </div>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>基礎教育の上位5設定（合格率 %）</h4>
+                        <p>• <strong>DeepSeek-V3.1 ゼロショット：</strong>妥当 90.9・適応 44.3・効率 68.1・最終 <strong>29.5</strong><br>
+                        • <strong>Qwen3-30B-A3B CoT：</strong>70.8・44.7・59.4・最終 27.7<br>
+                        • <strong>Qwen3-4B-2507 CoT：</strong>55.8・43.9・60.2・最終 20.8<br>
+                        • <strong>R1-Distill-14B CoT：</strong>49.9・43.4・57.1・最終 20.4<br>
+                        • <strong>Pangu-7B CoT：</strong>29.9・28.5・46.4・最終 15.0</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>見落としやすい点</h4>
+                        <p>• <strong>適応性の天井：</strong>基礎教育で適応性45%を超えた設定はひとつもありません（最高44.7）<br>
+                        • <strong>CoT の効果：</strong>Qwen3-4B は最終3.2 → 20.8、適応性12.5 → 43.9。考えを書き出させると個別化が大きく伸びます<br>
+                        • <strong>教育特化モデル：</strong>InnoSpark-7B は妥当性41%台と同規模では高いものの、適応性は10〜12%にとどまります<br>
+                        • <strong>高等教育での低下：</strong>上位設定の最終合格率は大学課程で半分以下に落ちます（29.5 → 14.6、27.7 → 10.8、20.8 → 5.5）</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 関連リンク:</strong>
+                    <a href="https://arxiv.org/html/2609.18861" target="_blank">PersonaPath 本文（Table 4）</a> |
+                    <a href="https://huggingface.co/deepseek-ai" target="_blank">DeepSeek</a> |
+                    <a href="https://huggingface.co/Qwen" target="_blank">Qwen</a>
+                </div>
+
+                <p><strong>展望：</strong>数字が低い理由の半分は、<strong>三条件の同時合格</strong>という厳しい設計にあります。個々の指標が60〜90%でも、掛け合わせると30%を下回ります。
+                ですから、このベンチマークの価値は順位表よりも<strong>「どの関門で落ちるのか」を分けて見せること</strong>にあり、その答えは一貫して適応性です。
+                もう一点。評価対象はすべてオープンな重みのモデルで、<strong>商用のクローズドモデル（GPT・Claude・Gemini 系）は表にありません。</strong>「現在の LLM の限界」と一般化する前に、この点を考慮すべきです。</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 信頼性評価:</span>
+                        <span class="credibility-score-value">7/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>強み：</strong>数値はすべて論文の Table 4 から写しました。デコード条件（温度0.1、vLLM、Ascend 910B）も本文に記載があります。<br>
+                        <strong>改善点：</strong>🔴 本文と表が食い違う箇所があります。本文は Llama の2モデルが最終で「最大1.3%」と書いていますが、Table 4 の最大値は0.9です。本レポートは表に従いました。DeepSeek-V3.1 には CoT の行がないため、CoT の効果を比べられません。商用モデルを含めなかったのは論文の設計上の選択であり、欠陥とは言い切れません。
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">3. 個別化を支えるもの — 習熟情報と一歩ごとのフィードバック</h3>
+                <p><strong>現状：</strong>著者らは基礎教育で三つの条件を外したり変えたりしました。① ペルソナから習熟情報を消す、② 関係のない教科書名を混ぜる、③ 一歩ずつではなく一度に経路全体を組ませる。
+                さらに検索拡張生成（RAG）を加えた比較も別に載せています。四つの実験が指す方向は同じです。<strong>前提関係の誤りは外部の情報で直せますが、個別化は学習者の現在の状態を示し続けなければ保てません。</strong></p>
+
+                <div class="chart-container">
+                    <canvas id="ablationChart"></canvas>
+                </div>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>外すと崩れるもの</h4>
+                        <p>• <strong>習熟情報の削除：</strong>適応性が11.7〜26.1ポイント低下。妥当性はほぼ変わりません（Qwen3-4B は +0.2）<br>
+                        • <strong>一度に全体を計画：</strong>妥当性は13.6〜30.8ポイント<strong>上がる</strong>一方、適応性は4.5〜28.8ポイント、効率性は22.1〜33.8ポイント低下<br>
+                        • <strong>無関係な教科書の混入：</strong>妥当性が27.2〜54.9ポイント急落。余計な教科書が前提違反と遠回りを招きます<br>
+                        • <strong>著者の結論：</strong>習熟情報と一歩ごとのフィードバックが重要な入力である</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>RAG の逆説</h4>
+                        <p>• <strong>対象：</strong>Qwen3-4B-2507 ゼロショット、基礎教育1,000人<br>
+                        • <strong>妥当性：</strong>39.7 → 73.8（+34.1）<br>
+                        • <strong>適応性：</strong>12.5 → 19.3（+6.8）<br>
+                        • <strong>効率性：</strong>25.8 → 18.4（−7.4）<br>
+                        • <strong>最終：</strong>3.2 → 2.9（−0.3）。教科書の内容を検索して添えても<strong>最終合格は増えませんでした</strong></p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 関連リンク:</strong>
+                    <a href="https://arxiv.org/html/2609.18861" target="_blank">PersonaPath 本文（Table 5〜8）</a> |
+                    <a href="https://huggingface.co/BAAI/bge-small-zh-v1.5" target="_blank">bge-small-zh-v1.5（RAG の埋め込み）</a>
+                </div>
+
+                <p><strong>展望：</strong>「一度に全部組めばより正確になる」という直感は半分しか当たっていません。静的な計画は規則をよく守りますが、学習者からは離れていきます。
+                したがって学習経路システムは<strong>計画器と状態更新器からなる閉じたループ</strong>として設計すべきだ、というのがこの論文から得られる最も実用的な教訓です。
+                RAG の結果は、知識を足すだけでは個別化の問題が解けないことも意味しています。</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 信頼性評価:</span>
+                        <span class="credibility-score-value">7/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>強み：</strong>四つの実験の数値を論文の Table 5〜8 で確認し、低下幅を Table 4 の基準値と照らして検算しました。<br>
+                        <strong>改善点：</strong>実験は基礎教育の4モデル（CoT）に限られます。高等教育のアブレーションは付録 B.3 にありますが、原文で確認できなかったため載せていません。混入の「割合」をどう変えたかの詳細は本文で十分に説明されていません。RAG の比較は単一モデル・単一設定です。
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">4. 合成学習者の上の点数 — 何を「学んだ」とするかはシミュレーターが決める</h3>
+                <p><strong>現状：</strong>PersonaPath の学習者は実在の生徒ではありません。成績水準の典型（下位・平均・上位をおよそ1:3:1）をもとに作った2,000人の合成ペルソナで、
+                経路の効果は<strong>項目反応理論（IRT）型のロジスティック式（傾き k = 4.0）</strong>で計算した習熟の更新値です。つまり適応性と効率性の点数は、このシミュレーターが「学んだ」と判定した分だけ上がります。</p>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>論文が行った検証</h4>
+                        <p>• <strong>ペルソナの妥当性：</strong>教育者2人が無作為の100人を5段階で評価。教育課程との整合4.68、進度の妥当性4.37、習熟の妥当性4.11、一貫性4.33（ICC 0.74〜0.85）<br>
+                        • <strong>シミュレーターの感度：</strong>設定ごとにモンテカルロ1,000回。必要歩数の順序（下位 > 平均 > 上位）は保たれる<br>
+                        • <strong>著者が認める限界：</strong>ベンチマークの点数と実際の学習成果の関係は検証していない<br>
+                        • <strong>倫理：</strong>実在の生徒のデータや個人情報は使っていない</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>分野全体が同じ問題を抱えている</h4>
+                        <p>• <strong>StudentSim（2026年9月）：</strong>役割演技型の LLM 生徒は「指導には滑らかに従うが、まねている生徒の実力とは安定して一致しない」。チェスでは GPT-5.4 の行動の忠実度0.23に対し、専用に学習させたモデルは0.51<br>
+                        • <strong>誤概念の忠実度（2026年5月）：</strong>シミュレーター7種は、フィードバックが的外れかどうかに関係なく答えを直し、忠実度は「ほぼゼロ」。生徒ではなく問題を解く側のように振る舞う<br>
+                        • <strong>古くからの空白：</strong>2010〜2019年の研究を扱った体系的レビュー（Käser・Alexandron、2024年）は、シミュレーション学習者の研究のほぼ半数が形式的な検証をしていなかったと報告</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 関連リンク:</strong>
+                    <a href="https://arxiv.org/abs/2609.01591" target="_blank">StudentSim（arXiv 2609.01591）</a> |
+                    <a href="https://www.microsoft.com/en-us/research/blog/simulating-student-learning-for-better-ai-tutoring/" target="_blank">Microsoft Research ブログ</a> |
+                    <a href="https://arxiv.org/abs/2605.12748" target="_blank">誤概念の忠実度の研究（arXiv 2605.12748）</a> |
+                    <a href="https://arxiv.org/abs/2511.06078" target="_blank">LLM による生徒シミュレーションのレビュー（arXiv 2511.06078）</a>
+                </div>
+
+                <p><strong>展望：</strong>PersonaPath はシミュレーターを固定の数式にしたことで、<strong>再現性は高い一方、現実性は未解決の問題</strong>として残しました。LLM の役割演技ではなく数式を選んだのは、上の研究が明らかにした「有能すぎる偽の生徒」の問題を避ける合理的な判断です。
+                しかし同じ理由で、このベンチマークでの高得点は「この数式が描く学習者」によく合わせられたという意味にとどまります。次の段階は実際の学習履歴や教室での研究でシミュレーターを較正することで、著者らもこれを今後の課題に挙げています。</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 信頼性評価:</span>
+                        <span class="credibility-score-value">7/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>強み：</strong>シミュレーターの式と係数、ペルソナの評価値、限界を述べた文を原文（付録 A.1 を含む）で確認しました。周辺の研究3本も要旨とブログの原文で照合しました。<br>
+                        <strong>改善点：</strong>🔴 原文の中に食い違いがあります。感度分析は本文では「15の設定」、表の見出しでは「25の設定」です。「ほぼ半数が未検証」はレビュー論文自身の発見ではなく、同論文が引用した2024年のレビューの結果です。主な実験で使った習熟の閾値 τ は本文で見つけられませんでした。
+                    </div>
+                </div>
+
+                <h3 class="subsection-title">5. 隣接するベンチマークの地形 — 構造は渡し、モデルには選ばせる</h3>
+                <p><strong>現状：</strong>2026年には LLM で学習経路を測る研究がいくつも出ました。共通する観察はひとつです。<strong>前提構造をモデルに推論させるより、明示的に渡したほうが性能が大きく上がります。</strong>
+                PersonaPath の RAG と混入の実験も同じ方向を示しています。</p>
+
+                <div class="chart-container">
+                    <canvas id="kstChart"></canvas>
+                </div>
+
+                <div class="trend-grid">
+                    <div class="trend-card">
+                        <h4>構造を渡したときの効果</h4>
+                        <p>• <strong>知識空間理論にもとづく次の一歩のベンチマーク（2026年11月）：</strong>数学4領域、6モデル、回答2,400件。説明だけなら完全一致61.3%、前提関係の再構成を求めると62.8%、<strong>前提関係を渡すと96.3%、知識空間全体を渡すと98.2%</strong><br>
+                        • <strong>著者の結論：</strong>前提グラフを再構成させても、次の一歩の選択が良くなるという証拠は得られず、点数が学習効果を示すわけでもない</p>
+                    </div>
+                    <div class="trend-card">
+                        <h4>別の二つのアプローチ</h4>
+                        <p>• <strong>K12-KGraph（2026年5月）：</strong>人民教育出版社の教科書4科目から作った教育課程グラフと、23,640問の複数選択式ベンチマーク。五つの課題のうち<strong>前提関係と隣接概念が最も難しく</strong>、Gemini-3-Flash の完全一致は57%<br>
+                        • <strong>KNOWPLAN（2026年8月）：</strong>学位取得の履修計画。プロフィールを見る前に教育課程を抽出し、制約ソルバー（CP-SAT）で最適化。要求の99.5%を認証し、正解グラフとの効用差は0.015</p>
+                    </div>
+                </div>
+
+                <div class="related-links">
+                    <strong>🔗 関連リンク:</strong>
+                    <a href="https://arxiv.org/abs/2611.13667" target="_blank">KST 次の一歩ベンチマーク（arXiv 2611.13667）</a> |
+                    <a href="https://arxiv.org/abs/2605.09635" target="_blank">K12-KGraph（arXiv 2605.09635）</a> |
+                    <a href="https://arxiv.org/abs/2608.06530" target="_blank">KNOWPLAN（arXiv 2608.06530）</a>
+                </div>
+
+                <p><strong>展望：</strong>流れは「LLM がすべてを担う」から<strong>「構造はデータとソルバーが持ち、選択と説明を LLM が担う」</strong>へ移りつつあります。
+                その中で PersonaPath は個別化（ペルソナと習熟状態）に最も正面から取り組んだベンチマークであり、KNOWPLAN はハードな制約をソルバーに任せる側の極を示しています。
+                両者を組み合わせ、前提違反はソルバーが防ぎ、LLM は適応性に集中するという設計は、次の実験の自然な候補でしょう（本分析の推論）。</p>
+
+                <div class="credibility-score">
+                    <div class="credibility-score-header">
+                        <span class="credibility-score-label">📊 信頼性評価:</span>
+                        <span class="credibility-score-value">6/10</span>
+                    </div>
+                    <div class="credibility-score-details">
+                        <strong>強み：</strong>三つの研究の主要な数値を、それぞれの arXiv 要旨の原文で確認しました。<br>
+                        <strong>改善点：</strong>三本とも<strong>要旨のレベル</strong>でしか読んでおらず、本文の方法は検討していません。課題・データ・指標が互いに異なるため、数値を直接比べることはできません。「構造はソルバー、個別化は LLM」という組み合わせの効果は検証済みの結果ではなく、本分析の仮説です。
+                    </div>
+                </div>
+
+                <div class="callout">
+                    <strong>あわせて読む：</strong><a href="benchmark-integrity-tod-development-20261014-ja.html">点数をつける側が監査の対象になった</a>の第2節「ベンチマークは利用者を誤って想定してきた」は、対話システムで同じ問題を扱っています。
+                    PersonaPath の合成学習者は、その問題に対する学習経路分野からのひとつの答えであり、まだ検証されていない答えでもあります。
+                </div>
+            </section>
+
+            <!-- SECTION 2 -->
+            <section id="competitive" class="section">
+                <h2 class="section-title">競争環境と市場ポジショニング</h2>
+
+                <h3 class="subsection-title">四層の構造 — 何を正解とするか</h3>
+                <p style="margin-bottom: 1rem; color: #4a4a4a; font-size: 0.95rem;">学習経路や学習者モデルを測る公開資産は、「正解をどこから持ってくるか」で四つの層に分けられます。この区分は本分析の提案です。
+                ① 実際の解答記録、② 教育課程の構造、③ 構造＋シミュレーション学習者、④ 学習者シミュレーターそのものの忠実度。</p>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>資産</th>
+                            <th>層</th>
+                            <th>何を測るか</th>
+                            <th>学習者</th>
+                            <th>判定方式</th>
+                            <th>言語</th>
+                            <th>対話</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>ASSISTments・Junyi・OLI</strong></td>
+                            <td>① 実際の記録</td>
+                            <td>次の問題の正誤予測・問題推薦</td>
+                            <td>実在の生徒のログ</td>
+                            <td>予測の正確さ</td>
+                            <td>英語・中国語</td>
+                            <td>なし</td>
+                        </tr>
+                        <tr>
+                            <td><strong>K12-KGraph / K12-Bench</strong></td>
+                            <td>② 構造</td>
+                            <td>教育課程の知識（前提・隣接・根拠など5課題）</td>
+                            <td>なし</td>
+                            <td>複数選択の正解</td>
+                            <td>中国語（推定）</td>
+                            <td>なし</td>
+                        </tr>
+                        <tr>
+                            <td><strong>KST 次の一歩ベンチマーク</strong></td>
+                            <td>② 構造</td>
+                            <td>知識状態ごとの「次に学べるもの」の集合</td>
+                            <td>許容される知識状態</td>
+                            <td>集合の完全一致</td>
+                            <td>未記載</td>
+                            <td>なし</td>
+                        </tr>
+                        <tr>
+                            <td><strong>KNOWPLAN</strong></td>
+                            <td>② 構造＋ソルバー</td>
+                            <td>履修計画の実現可能性と効用</td>
+                            <td>学生のプロフィール</td>
+                            <td>正解グラフとの効用比較</td>
+                            <td>英語（推定）</td>
+                            <td>なし</td>
+                        </tr>
+                        <tr>
+                            <td><strong>PersonaPath</strong></td>
+                            <td>③ 構造＋シミュレーション</td>
+                            <td>目標までの個別化経路（妥当・適応・効率）</td>
+                            <td>合成ペルソナ2,000人＋IRT 型の更新</td>
+                            <td>規則と数式（LLM 判定なし）</td>
+                            <td>中国語</td>
+                            <td>なし（閉ループ計画）</td>
+                        </tr>
+                        <tr>
+                            <td><strong>StudentSimEval</strong></td>
+                            <td>④ シミュレーターの忠実度</td>
+                            <td>偽の生徒が本物の生徒のように振る舞うか</td>
+                            <td>実在の生徒60人と照合</td>
+                            <td>行動の忠実度・指導への反応</td>
+                            <td>英語</td>
+                            <td>あり（チュータリング）</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3 class="subsection-title">PersonaPath の位置 — 持っているもの、欠けているもの</h3>
+                <div class="chart-container">
+                    <canvas id="radarChart"></canvas>
+                </div>
+                <p style="font-size: 0.8rem; color: #4a4a4a;">軸の点数（0〜5）は、各論文が公開した設計を本分析が定性的に評価した値です。測定値ではなく、優劣の比較を目的としたものでもありません。</p>
+
+                <h3 class="subsection-title">分野で起きている五つの変化</h3>
+                <ul class="key-findings">
+                    <li><strong>単位の移動：</strong>次の「問題」から次の「知識」へ。目標・習熟・前提構造をまとめて扱うベンチマークが現れ始めました。</li>
+                    <li><strong>合格基準の結合：</strong>一つの指標の平均ではなく、すべての条件を満たして初めて合格とする判定が増えています。順位よりも「どこで落ちるか」が情報になります。</li>
+                    <li><strong>構造は渡す方向へ：</strong>前提関係を渡すと正確さが61%から96%に上がるという結果のように、構造をモデルの外に置く設計が優勢です。</li>
+                    <li><strong>シミュレーターの検証が求められる：</strong>合成学習者が有能すぎる、誤概念をすぐ手放すといった研究が続き、「まず偽の生徒を測れ」という声が強まっています。</li>
+                    <li><strong>中国の教育課程資産への集中：</strong>PersonaPath も K12-KGraph も人民教育出版社の教科書にもとづいています。他の言語・教育課程への移植はまだ手つかずです。</li>
+                </ul>
+            </section>
+
+            <!-- SECTION 3 -->
+            <section id="application-ideas" class="section">
+                <h2 class="section-title">活用アイデア</h2>
+                <p style="margin-bottom: 1rem; color: #4a4a4a;">分野で観察される主な活用のアプローチをご紹介します。</p>
+
+                <div style="background: #fafafa; padding: 1.5rem; border-left: 3px solid #e5e5e5;">
+                    <p style="margin-bottom: 1rem; line-height: 1.6;">1. <strong>どの関門で落ちるかを見る</strong> - 学習経路の機能を評価するとき、点数一つではなく妥当性・適応性・効率性を別々に測り、三つすべてを越えた割合もあわせて見るやり方</p>
+                    <p style="margin-bottom: 1rem; line-height: 1.6;">2. <strong>状態を示し直す閉じたループ</strong> - 最初に計画全体を出すのではなく、学習者の習熟の変化を受け取って次の一歩を選び直す構造を試してみる</p>
+                    <p style="line-height: 1.6;">3. <strong>まずシミュレーターを測る</strong> - 合成学習者でシステムを評価する前に、その合成学習者が実際の学習者とどれだけ似た動きをするかを、少量の実際の記録で照らし合わせる</p>
+                </div>
+            </section>
+
+            <!-- SECTION 4 -->
+            <section id="executive-summary" class="section">
+                <h2 class="section-title">エグゼクティブサマリー</h2>
+
+                <div class="executive-summary">
+                    <h3 style="font-size: 0.95rem; margin-bottom: 0.4rem; color: #1a1a1a;">重要なポイント</h3>
+                    <ul class="key-findings">
+                        <li><strong>何か：</strong>PersonaPath（AACL 2026）は、中国の教科書347冊の知識グラフと合成学習者2,000人を使い、LLM が目標までの個別化された学習経路を組めるかを測るベンチマークです。</li>
+                        <li><strong>結果：</strong>最終合格率の最高は基礎教育29.5%、高等教育14.6%（DeepSeek-V3.1）。妥当性は90.9%まで上がりますが、適応性は45%を超えません。</li>
+                        <li><strong>原因：</strong>習熟情報を消すと適応性が最大26ポイント下がり、一度に計画すると妥当性は上がる一方で適応性と効率性が崩れます。個別化は一歩ごとの状態フィードバックにかかっています。</li>
+                        <li><strong>RAG の限界：</strong>教科書の検索を加えると妥当性は34ポイント上がりますが、最終合格は0.3ポイント下がります。知識を足すだけでは個別化の問題は解けません。</li>
+                        <li><strong>読み方：</strong>点数は IRT 型の数式シミュレーター上での計画能力です。実際の学習効果との関係は検証されておらず、中国語・オープンなモデルに限られ、対話的なやり取りもありません。</li>
+                    </ul>
+
+                    <h3 style="font-size: 0.95rem; margin-top: 1rem; margin-bottom: 0.5rem; color: #1a1a1a;">状況別の参考</h3>
+                    <p style="font-size: 0.92rem; line-height: 1.8;">
+                        <strong>学習経路の機能を作るチーム → 順位表よりも先にアブレーション（Table 6〜8）を読む</strong><br>
+                        理由：どの入力を外すと何が崩れるかが、そのまま設計の判断に使えます。<br>
+                        <strong>評価の仕組みを設計する側 → 三条件の同時合格と関門ごとの分解を参考にする</strong><br>
+                        理由：平均点が隠すボトルネックを浮かび上がらせます。ただし、シミュレーターの現実性の検証は別に必要です。<br>
+                        <strong>研究者 → 他の言語・教育課程への移植とシミュレーターの較正が空白</strong><br>
+                        理由：著者らが限界として明記しており、隣接する研究もこの二点をまだ埋めていません。
+                    </p>
+                </div>
+
+                <p style="margin-top: 1rem; font-size: 0.95rem; color: #4a4a4a;"><strong>総合評価：</strong>ポジティブ。「個別化された学習経路」を再現可能なひとつの課題として定義し、ボトルネックが知識ではなく学習者への適合にあることを分解して示した点は、分野にとって実質的な前進です。ただし点数の意味は合成学習者シミュレーターの現実性に縛られており、本文と表の小さな食い違いもあるため、引用する際は表の値を確認する必要があります。</p>
+
+                <div class="overall-credibility">
+                    <h3>📋 総合信頼性評価</h3>
+                    <div class="overall-credibility-score">7.0/10</div>
+                    <div class="overall-credibility-details">
+                        <p><strong>総合評価：</strong>PersonaPath の設計・数値・限界は論文の原文で直接確認しました。隣接する研究は要旨のレベルで照合し、「四層」の区分と組み合わせ設計の提案は本分析の解釈です。</p>
+                        <p><strong>主な強み：</strong>結果表・アブレーション・RAG 比較の数値を原文の表から写し、基準値と低下幅を検算しました。原文の中の食い違い2か所（Llama の1.3% 対 0.9%、15 対 25 の設定）を見つけて明記しました。</p>
+                        <p><strong>改善の優先順位：</strong>① 🔴 付録 B.3（高等教育のアブレーション）・E（誤りの事例）・A.4（検証の指示）は原文で読めていません。② 🔴 κ 0.93 と精度99.5% の標本の大きさが公開されていません。③ GitHub リポジトリの実際の公開範囲とライセンスを確認できていません。④ 隣接する研究3本は要旨だけを読みました。</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 5 -->
+            <section id="terminology" class="section">
+                <h2 class="section-title" style="font-size: 0.95rem; margin-bottom: 0.4rem;">主要用語の説明</h2>
+                <div style="background: #fafafa; padding: 0.75rem 1rem; border-left: 3px solid #e5e5e5; font-size: 0.85rem;">
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>学習経路の計画（Learning Path Planning）</strong> — 学習者の今の状態から目標まで、何をどの順番で学ぶかを決めることです。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>演習問題中心と知識中心（Exercise-Centric / Knowledge-Centric）</strong> — 次に解く「問題」を選ぶか、次に学ぶ「知識（教科書・単元・概念）」を選ぶかの違いです。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>前提関係（Prerequisite）</strong> — A を学ぶ前に B を知っている必要がある関係です。有向グラフにしたとき循環があってはなりません（DAG）。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>ペルソナ（Persona）</strong> — 成績水準・目標・学年・習熟状態を持つ架空の学習者の設定です。PersonaPath では2,000人を合成しました。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>項目反応理論（IRT）</strong> — 学習者の能力と問題の難しさの差から正答の確率を計算するテスト理論です。PersonaPath のシミュレーターはこの形の式を使っています。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>最近接発達領域（ZPD）</strong> — 一人では難しいが、助けがあればできる難しさの範囲です。適応性の指標の理論的な根拠です。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>Cog-Gap</strong> — 学習者の習熟度と選んだ概念の難しさの差を平均した値です。低いほど水準に合った選び方です。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>思考の連鎖（Chain-of-Thought、CoT）</strong> — 答える前に考えの道筋を文章で書き出させるプロンプトの方式です。
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <strong>検索拡張生成（RAG）</strong> — 外部の資料を検索してプロンプトに添えてから答えさせる方式です。
+                    </div>
+                    <div>
+                        <strong>知識空間理論（Knowledge Space Theory）</strong> — 学習者が持ちうる知識状態の集合と、その間の移り変わりを数学的に扱う理論です。
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 6 -->
+            <section id="sources" class="section">
+                <div class="sources">
+                    <h3>参考資料</h3>
+                    <p><strong>データ収集：</strong>2026年12月11日</p>
+                    <ul>
+                        <li>• <a href="https://arxiv.org/abs/2609.18861" target="_blank">Liu et al. — PersonaPath: Towards Knowledge-Centric Personalized Learning Path Planning（arXiv 2609.18861、2026-09-16）</a></li>
+                        <li>• <a href="https://arxiv.org/html/2609.18861" target="_blank">PersonaPath HTML 本文 v1（Table 1〜8、付録 A.1）</a></li>
+                        <li>• <a href="https://aclanthology.org/2026.aacl-long.154/" target="_blank">ACL Anthology — 2026.aacl-long.154（AACL-IJCNLP 2026、pp. 3387–3423）</a></li>
+                        <li>• <a href="https://github.com/BUAA-IRIP-LLM/PersonaPath" target="_blank">BUAA-IRIP-LLM/PersonaPath（GitHub、論文の脚注に記載）</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2611.13667" target="_blank">Steiner &amp; Hochweber — Benchmarking LLM Next-Step Recommendations with Knowledge Space Theory（arXiv 2611.13667、2026-11-10）</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2605.09635" target="_blank">Liang et al. — K12-KGraph（arXiv 2605.09635、v4 2026-10-03）</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2608.06530" target="_blank">Cao et al. — KNOWPLAN: Knowledge-Driven AI Agents for Smart Degree Pathway Planning（arXiv 2608.06530、2026-08-06）</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2609.01591" target="_blank">Yang et al. — StudentSim: Training LLM-based Student Simulators（arXiv 2609.01591、2026-09-01）</a></li>
+                        <li>• <a href="https://www.microsoft.com/en-us/research/blog/simulating-student-learning-for-better-ai-tutoring/" target="_blank">Microsoft Research — Simulating student learning for better AI tutoring（2026-10-12）</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2605.12748" target="_blank">Do et al. — Simulating Students or Sycophantic Problem Solving?（arXiv 2605.12748、2026-05-12）</a></li>
+                        <li>• <a href="https://arxiv.org/abs/2511.06078" target="_blank">Marquez-Carpintero et al. — Simulating Students with Large Language Models: A Review（arXiv 2511.06078、Computer Science Review 62、2026）</a></li>
+                    </ul>
+                    <p style="margin-top: 0.5rem; font-size: 0.72rem; color: #808080;"><em>あわせて読む：<a href="ai-learning-pathways-20251107-ja.html">AI学習経路：個別化学習とスキル開発の最新動向</a> — サービスの地形を扱ったその記事に対し、この記事はそれを「どう測るか」を見ています。</em></p>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <script>
+        new Chart(document.getElementById('mainChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['DeepSeek-V3.1（ゼロショット）', 'Qwen3-30B-A3B（CoT）', 'Qwen3-4B-2507（CoT）', 'R1-Distill-14B（CoT）', 'Pangu-7B（CoT）'],
+                datasets: [
+                    { label: '妥当性', data: [90.9, 70.8, 55.8, 49.9, 29.9], backgroundColor: 'rgba(59, 130, 246, 0.7)', borderColor: 'rgb(59, 130, 246)', borderWidth: 1 },
+                    { label: '適応性', data: [44.3, 44.7, 43.9, 43.4, 28.5], backgroundColor: 'rgba(249, 115, 22, 0.7)', borderColor: 'rgb(249, 115, 22)', borderWidth: 1 },
+                    { label: '効率性', data: [68.1, 59.4, 60.2, 57.1, 46.4], backgroundColor: 'rgba(34, 197, 94, 0.7)', borderColor: 'rgb(34, 197, 94)', borderWidth: 1 },
+                    { label: '最終合格', data: [29.5, 27.7, 20.8, 20.4, 15.0], backgroundColor: 'rgba(239, 68, 68, 0.7)', borderColor: 'rgb(239, 68, 68)', borderWidth: 1 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { title: { display: true, text: '基礎教育の合格率（%）— PersonaPath Table 4' } },
+                scales: { y: { beginAtZero: true, max: 100 } } }
+        });
+        new Chart(document.getElementById('ablationChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['Qwen3-4B-2507', 'Pangu-7B', 'R1-Distill-14B', 'Qwen3-30B-A3B'],
+                datasets: [
+                    { label: '習熟情報の削除 → 適応性の変化', data: [-22.8, -11.7, -17.1, -26.1], backgroundColor: 'rgba(249, 115, 22, 0.7)', borderColor: 'rgb(249, 115, 22)', borderWidth: 1 },
+                    { label: '一度に計画 → 妥当性の変化', data: [30.8, 18.1, 28.0, 13.6], backgroundColor: 'rgba(59, 130, 246, 0.7)', borderColor: 'rgb(59, 130, 246)', borderWidth: 1 },
+                    { label: '一度に計画 → 適応性の変化', data: [-23.3, -4.5, -23.5, -28.8], backgroundColor: 'rgba(168, 85, 247, 0.7)', borderColor: 'rgb(168, 85, 247)', borderWidth: 1 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { title: { display: true, text: 'アブレーションの変化幅（ポイント、基礎教育・CoT）— Table 6・8' } },
+                scales: { y: { beginAtZero: true } } }
+        });
+        new Chart(document.getElementById('kstChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['説明のみ', '前提関係の再構成を要求', '前提関係を提供', '知識空間全体を提供'],
+                datasets: [{ label: '次の一歩の集合完全一致率（%）— KST ベンチマーク（arXiv 2611.13667）', data: [61.3, 62.8, 96.3, 98.2],
+                    backgroundColor: ['rgba(148, 163, 184, 0.7)', 'rgba(148, 163, 184, 0.7)', 'rgba(34, 197, 94, 0.7)', 'rgba(34, 197, 94, 0.7)'], borderWidth: 1 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+        });
+        new Chart(document.getElementById('radarChart').getContext('2d'), {
+            type: 'radar',
+            data: {
+                labels: ['教育課程の構造', '個別化（ペルソナ・習熟）', '目標指向の計画', '学習者の現実性', '多言語', '対話的なやり取り'],
+                datasets: [
+                    { label: 'PersonaPath', data: [5, 5, 5, 2, 1, 0], borderColor: 'rgb(239, 68, 68)', backgroundColor: 'rgba(239, 68, 68, 0.15)' },
+                    { label: 'K12-Bench', data: [5, 0, 1, 0, 1, 0], borderColor: 'rgb(59, 130, 246)', backgroundColor: 'rgba(59, 130, 246, 0.15)' },
+                    { label: 'KNOWPLAN', data: [4, 3, 5, 1, 1, 0], borderColor: 'rgb(34, 197, 94)', backgroundColor: 'rgba(34, 197, 94, 0.15)' },
+                    { label: 'StudentSimEval', data: [1, 4, 1, 5, 1, 4], borderColor: 'rgb(168, 85, 247)', backgroundColor: 'rgba(168, 85, 247, 0.15)' }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { r: { beginAtZero: true, max: 5, ticks: { stepSize: 1 } } } }
+        });
+    </script>
+
+    <!-- Interaction Components -->
+    <div class="interaction-section">
+        <div class="interaction-card">
+            <div class="interaction-header">
+                <h2 class="interaction-title">💬 Comments & Reactions</h2>
+                <div class="like-section">
+                    <button id="like-btn" class="like-btn">
+                        <span>🤍</span> Like
+                    </button>
+                    <span class="like-count" id="like-count">0</span>
+                </div>
+            </div>
+
+            <div class="comment-form">
+                <div class="comment-input-group">
+                    <label for="comment-author">Name (optional)</label>
+                    <input type="text" id="comment-author" placeholder="Anonymous" maxlength="50">
+                </div>
+                <div class="comment-input-group">
+                    <label for="comment-content">Your Comment</label>
+                    <textarea id="comment-content" placeholder="Share your thoughts..." maxlength="1000"></textarea>
+                </div>
+                <button id="comment-submit" class="comment-submit-btn">Post Comment</button>
+            </div>
+
+            <div id="comments-list" class="comments-list">
+                <p style="color: #999; text-align: center; padding: 2rem;">Loading comments...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="../assets/interaction.js"></script>
+    <!-- 共有テーマ (Ink & Paper) -->
+    <script src="../assets/theme.js"></script>
+
+</body>
+</html>
